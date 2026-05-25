@@ -1,0 +1,11 @@
+node_modules/
+logs/
+.git/
+*.md
+ROSEEKWEB_UP.sh
+ROSEEKWEB_DOWN.sh
+output.jpg
+.dockerignore
+src/
+tsconfig.json
+package*.json

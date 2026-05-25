@@ -1,0 +1,18 @@
+services:
+  web:
+    image: roseek-web:latest
+    container_name: camera-stream-app
+    network_mode: host
+    volumes:
+      - ./config:/app/config
+      - ./public/index.html:/app/public/index.html
+      - ./public/dist/main.js:/app/public/dist/main.js
+      - ./public/styles.css:/app/public/styles.css
+      - ./public/vendor:/app/public/vendor
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:3000/config"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

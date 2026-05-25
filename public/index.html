@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title> Control</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+    <div class="container">
+        <h1>Lens Control</h1>
+        <div class="main-container">
+            <div class="left-column">
+                <div class="video-container">
+                    <div class="stream-container" id="stream-viewport">
+                        <div class="stream-wrapper" id="stream-transform-wrapper">
+                            <img id="mjpeg-stream" style="display: none;" />
+                            <video id="h264-stream" style="display: none;" autoplay muted playsinline></video>
+                        </div>
+                        <!-- El canvas ya no hereda transform -->
+                        <canvas id="roi-canvas" class="roi-canvas"></canvas>
+                        <canvas id="metering-canvas"></canvas>
+                        <div class="no-stream">No Stream</div>
+                    </div>
+                    <div class="bottom-stream-controls">
+                        <div class="zoom-controls-bottom">
+                            <button id="btn-zoom-reset" class="btn-secondary">Zoom x1</button>
+                            <button id="btn-zoom-2x" class="btn-primary">Zoom x2</button>
+                            <button id="btn-zoom-4x" class="btn-primary">Zoom x4</button>
+                        </div>
+                        <div class="stream-controls-group-bottom">
+                            <button id="btn-start-stream" class="btn-primary">Iniciar Stream</button>
+                            <button id="btn-stop-stream" class="btn-danger">Detener Stream</button>
+                        </div>
+                        <div class="roi-controls-group-bottom">
+                            <button id="btn-select-roi" class="btn-primary">Seleccionar ROI</button>
+                            <button id="btn-clear-roi" class="btn-danger" disabled>Limpiar ROI</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="control-panel">
+                    <h3>Control de Lente</h3>
+                    <div class="control-row-item">
+                        <div class="control-label">Iris (F-number)</div>
+                        <div class="input-wrapper">
+                            <input type="number" class="control-value" id="iris-fnumber" step="0.1" value="0">
+                            <span class="limit-hint" id="iris-fnumber-limit-hint" title="Range: 0 to 20.6">0-20.6</span>
+                        </div>
+                        <div class="control-label">Iris (steps)</div>
+                        <div class="input-wrapper">
+                            <input type="number" class="control-value" id="iris-value" step="1" min="0" value="0">
+                            <span class="limit-hint" id="iris-steps-limit-hint" title="Range: 0 to 68">0-68</span>
+                        </div>
+                        <input type="range" id="iris-slider" min="0" step="1" value="0">
+                        <button id="iris-reset" class="btn-danger">Reset</button>
+                    </div>
+                    <div class="control-row-item">
+                        <div class="control-label">Zoom (mm)</div>
+                        <div class="input-wrapper">
+                            <input type="number" class="control-value" id="zoom-mm" step="0.1" value="0">
+                            <span class="limit-hint" id="zoom-mm-limit-hint" title="Range: 11 to 50">11-50</span>
+                        </div>
+                        <div class="control-label">Zoom (steps)</div>
+                        <div class="input-wrapper">
+                            <input type="number" class="control-value" id="zoom-value" step="1" min="0" value="0">
+                            <span class="limit-hint" id="zoom-steps-limit-hint" title="Range: 0 to 7302">0-7302</span>
+                        </div>
+                        <input type="range" id="zoom-slider" min="0" step="1" value="0">
+                        <button id="zoom-reset" class="btn-danger">Reset</button>
+                    </div>
+                    <div class="control-row-item">
+                        <div class="control-label">Focus (steps)</div>
+                        <div class="input-wrapper">
+                            <input type="number" class="control-value" id="focus-value" step="1" min="0" value="0">
+                            <span class="limit-hint" id="focus-steps-limit-hint" title="Range: 0 to 7343">0-7343</span>
+                        </div>
+                        <input type="range" id="focus-slider" min="0" step="1" value="0">
+                        <button id="focus-reset" class="btn-danger">Reset</button>
+                        <button id="autofocus" class="btn-primary">Autofocus ROI</button>
+                    </div>
+                    <div class="control-row-item full-width-buttons">
+                        <button id="all-reset" class="btn-danger">Reset Total</button>
+                    </div>
+                </div>
+            </div>
+            <div class="right-column">
+                <details id="exposure-details">
+                    <summary>Control de Exposición</summary>
+                    <div class="exposure-panel">
+                        <div class="control-row-item no-slider">
+                            <div class="control-label">Modo de Exposición</div>
+                            <select id="exposure-mode">
+                                <option value="auto">Automático</option>
+                                <option value="manual">Manual</option>
+                            </select>
+                        </div>
+                        <div id="manual-exposure-controls" style="display: none;">
+                            <div class="control-row-item no-slider">
+                                <div class="control-label">Tiempo de Exposición (μs)</div>
+                                <input type="number" id="exposure-time" min="0" step="1">
+                                <button id="set-exposure-time" class="btn-primary">Establecer</button>
+                            </div>
+                            <div class="control-row-item no-slider">
+                                <div class="control-label">Ganancia (dB)</div>
+                                <input type="number" id="gain" min="0" step="0.1">
+                                <button id="set-gain" class="btn-primary">Establecer</button>
+                            </div>
+                        </div>
+                        <div id="auto-exposure-controls" style="display: none;">
+                            <div class="control-row-item no-slider real-value-row">
+                                <div class="control-label">Tiempo Real (μs)</div>
+                                <input type="number" id="real-exposure-time" disabled>
+                                <div class="control-label">Ganancia Real (dB)</div>
+                                <input type="number" id="real-gain" step="0.1" disabled>
+                            </div>
+                            <div class="control-row-item no-slider">
+                                <div class="control-label">Límite Inf. Tiempo (μs)</div>
+                                <input type="number" id="exposure-time-lower-limit">
+                                <button id="set-exposure-time-lower-limit" class="btn-primary">Establecer</button>
+                            </div>
+                            <div class="control-row-item no-slider">
+                                <div class="control-label">Límite Sup. Tiempo (μs)</div>
+                                <input type="number" id="exposure-time-upper-limit">
+                                <button id="set-exposure-time-upper-limit" class="btn-primary">Establecer</button>
+                            </div>
+                            <div class="control-row-item no-slider">
+                                <div class="control-label">Límite Sup. Ganancia (dB)</div>
+                                <input type="number" id="gain-upper-limit" step="0.1">
+                                <button id="set-gain-upper-limit" class="btn-primary">Establecer</button>
+                            </div>
+                            <div class="control-row-item no-slider">
+                                <div class="control-label">Brillo Esperado</div>
+                                <input type="number" id="expected-brightness">
+                                <button id="set-expected-brightness" class="btn-primary">Establecer</button>
+                            </div>
+                            <div class="control-row-item no-slider">
+                                <div class="control-label">Región AE (X Y W H px)</div>
+                                <input type="number" id="ae-metering-x" min="0" step="1" placeholder="X" style="width:60px">
+                                <input type="number" id="ae-metering-y" min="0" step="1" placeholder="Y" style="width:60px">
+                                <input type="number" id="ae-metering-w" min="32" step="1" placeholder="W" style="width:60px">
+                                <input type="number" id="ae-metering-h" min="32" step="1" placeholder="H" style="width:60px">
+                                <button id="btn-ae-metering-get" class="btn-secondary">Leer</button>
+                                <button id="btn-ae-metering-set" class="btn-primary">Establecer</button>
+                            </div>
+                        </div>
+                    </div>
+                </details>
+                <details id="metering-details">
+                    <summary>Región de Medición (AutoTune)</summary>
+                    <div class="exposure-panel">
+                        <div class="control-row-item no-slider">
+                            <div class="control-label">Sensor</div>
+                            <span id="metering-sensor-res">--</span>
+                        </div>
+                        <div class="control-row-item no-slider">
+                            <div class="control-label">X (px)</div>
+                            <input type="number" id="metering-x" min="0" step="1" value="0">
+                            <div class="control-label">Y (px)</div>
+                            <input type="number" id="metering-y" min="0" step="1" value="0">
+                        </div>
+                        <div class="control-row-item no-slider">
+                            <div class="control-label">Ancho (px)</div>
+                            <input type="number" id="metering-w" min="32" step="1" value="0">
+                            <div class="control-label">Alto (px)</div>
+                            <input type="number" id="metering-h" min="32" step="1" value="0">
+                        </div>
+                        <div class="control-row-item no-slider">
+                            <button id="btn-metering-edit" class="btn-primary">Editar sobre stream</button>
+                            <button id="btn-metering-apply" class="btn-secondary">Aplicar (sin guardar)</button>
+                            <button id="btn-metering-save" class="btn-primary">Aplicar y guardar</button>
+                            <button id="btn-metering-reset" class="btn-danger">Reset (full frame)</button>
+                        </div>
+                        <div class="control-row-item no-slider" style="margin-top:8px; font-size:0.85em; font-family:monospace;">
+                            <span>meanY: <b id="metering-stat-meany">--</b></span>&nbsp;
+                            <span>stddev: <b id="metering-stat-std">--</b></span>&nbsp;
+                            <span>GV: <b id="metering-stat-gv">--</b></span>&nbsp;
+                            <span>clipHi: <b id="metering-stat-cliphi">--</b>%</span>
+                        </div>
+                        <!-- Config AutoTune (read-only, desde getAutoTuneStatus) -->
+                        <div class="control-row-item no-slider" style="margin-top:10px; padding-top:8px; border-top:1px solid #333; font-size:0.85em; font-family:monospace; color:#aaa;">
+                          <span>Target: <b id="metering-target-y" style="color:#4fc3f7;">--</b></span>&nbsp;&nbsp;
+                          <span>MaxGv: <b id="metering-max-gv" style="color:#aaa;">--</b></span>&nbsp;&nbsp;
+                          <span>ClipMax: <b id="metering-clip-max" style="color:#aaa;">--%</b></span>&nbsp;&nbsp;
+                          <span>LED base/max: <b id="metering-led-range" style="color:#aaa;">--/--</b></span>
+                        </div>
+
+
+                    </div>
+                </details>
+                <details>
+                    <summary>Control Avanzado</summary>
+                    <div class="advanced-control-panel">
+                        <h4>Modo de Trabajo</h4>
+                        <div class="control-row-item no-slider">
+                            <select id="workmode-set">
+                                <option value="0">Continuo (0)</option>
+                                <option value="1">Trigger (1)</option>
+                            </select>
+                            <button id="btn-set-workmode" class="btn-primary">Set WorkMode</button>
+                        </div>
+                        <div class="control-row-item no-slider">
+                            <button id="btn-get-workmode" class="btn-secondary">Get WorkMode</button>
+                            <span id="workmode-value"></span>
+                        </div>
+
+                        <h4 style="display: none;">Formato de Imagen Raw</h4>
+                        <div class="control-row-item no-slider" style="display: none;">
+                            <select id="rawformat-set">
+                                <option value="0">YUV420SP</option>
+                                <option value="1">YUV422SP</option>
+                                <option value="2">BGR24</option>
+                                <option value="3">MONO</option>
+                                <option value="4">BAYER</option>
+                                <option value="5">MONO16</option>
+                            </select>
+                            <button id="btn-set-rawformat" class="btn-primary">Set Raw Format</button>
+                        </div>
+                        <div class="control-row-item no-slider">
+                            <button id="btn-get-rawformat" class="btn-secondary">Get Raw Format</button>
+                            <span id="rawformat-value"></span>
+                        </div>
+
+                        <h4 style="display: none;">Resolución</h4>
+                        <div class="control-row-item no-slider" style="display: none;">
+                            <input type="number" id="resolution-mode" placeholder="Mode" min="0">
+                            <input type="number" id="resolution-x" placeholder="X" min="0">
+                            <input type="number" id="resolution-y" placeholder="Y" min="0">
+                            <input type="number" id="resolution-cx" placeholder="CX" min="0">
+                            <input type="number" id="resolution-cy" placeholder="CY" min="0">
+                            <button id="btn-set-resolution" class="btn-primary">Set Resolution</button>
+                        </div>
+                        <div class="control-row-item no-slider">
+                            <button id="btn-get-resolution" class="btn-secondary">Get Resolution</button>
+                            <span id="resolution-value"></span>
+                        </div>
+                        <div class="control-row-item no-slider">
+                            <button id="btn-get-max-resolution" class="btn-secondary">Get Max Resolution</button>
+                            <span id="max-resolution-value"></span>
+                        </div>
+
+                        <h4>Tasa de Fotogramas</h4>
+                        <div class="control-row-item no-slider">
+                            <input type="number" id="framerate-set" placeholder="FrameRate" step="0.1" min="0">
+                            <button id="btn-set-framerate" class="btn-primary">Set FrameRate</button>
+                        </div>
+                        <div class="control-row-item no-slider">
+                            <button id="btn-get-framerate" class="btn-secondary">Get FrameRate</button>
+                            <span id="framerate-value"></span>
+                        </div>
+                        <div class="control-row-item no-slider">
+                            <button id="btn-get-max-framerate" class="btn-secondary">Get Max FrameRate</button>
+                            <span id="max-framerate-value"></span>
+                        </div>
+                    </div>
+                </details>
+                <details>
+                    <summary>Control ISP</summary>
+                    <div class="isp-control-panel">
+                        <div class="control-row-item full-width-buttons">
+                            <button id="refresh-isp-values" class="btn-primary">Obtener Valores ISP</button>
+                        </div>
+                        <div class="control-row-item no-slider">
+                            <div class="control-label">Modo Principal ISP</div>
+                            <select id="isp-main-mode-select">
+                                <option value="gamma">Control Gamma</option>
+                                <option value="hdr">Control HDR</option>
+                            </select>
+                        </div>
+                        <div class="control-row-item" id="gamma-controls">
+                            <div class="control-label">Gamma</div>
+                            <input type="number" class="control-value" id="gamma-value" min="0.1" max="2.0" step="0.1"
+                                value="1.0">
+                            <input type="range" id="gamma-slider" min="0.1" max="2.0" step="0.1" value="1.0">
+                            <button id="set-gamma" class="btn-primary">Set</button>
+                        </div>
+                        <div class="control-row-item no-slider" id="hdr-controls">
+                            <div class="control-label">Modo HDR</div>
+                            <select id="hdr-mode">
+                                <option value="0">Desactivado (DISABLE)</option>
+                                <option value="1">Débil (WEAK)</option>
+                                <option value="2">Estándar (STANDART)</option>
+                                <option value="3">Extremo (EXTREME)</option>
+                            </select>
+                            <button id="set-hdr-mode" class="btn-primary">Set</button>
+                        </div>
+                        <div class="control-row-item">
+                            <div class="control-label">Contraste</div>
+                            <input type="number" class="control-value" id="contrast-value" min="-100" max="100"
+                                value="0">
+                            <input type="range" id="contrast-slider" min="-100" max="100" step="1" value="0">
+                            <button id="set-contrast" class="btn-primary">Set</button>
+                            <button id="contrast-reset" class="btn-danger">Reset</button>
+                        </div>
+                        <div class="control-row-item">
+                            <div class="control-label">Brillo</div>
+                            <input type="number" class="control-value" id="brightness-value" min="-150" max="150"
+                                value="0">
+                            <input type="range" id="brightness-slider" min="-150" max="150" step="1" value="0">
+                            <button id="set-brightness" class="btn-primary">Set</button>
+                        </div>
+                        <div class="control-row-item">
+                            <div class="control-label">Saturación</div>
+                            <input type="number" class="control-value" id="saturation-value" min="0" max="6" step="0.1" value="1.0">
+                            <input type="range" id="saturation-slider" min="0" max="6" step="0.1" value="1.0">
+                            <button id="set-saturation" class="btn-primary">Set</button>
+                        </div>
+                        <div class="control-row-item">
+                            <div class="control-label">Mejora de Imagen</div>
+                            <input type="number" class="control-value" id="image-enhancement-value" min="0" max="100"
+                                value="0">
+                            <input type="range" id="image-enhancement-slider" min="0" max="100" step="1" value="0">
+                            <button id="set-image-enhancement" class="btn-primary">Set</button>
+                        </div>
+                        <div class="control-row-item no-slider">
+                            <div class="control-label">Modo Denoise</div>
+                            <select id="denoise-mode">
+                                <option value="0">CAM_DENOISE_MODE_CLOSE</option>
+                                <option value="1" selected>CAM_DENOISE_MODE_AUTO</option>
+                                <option value="2">CAM_DENOISE_MODE_AUTO_EX</option>
+                                <option value="3">CAM_DENOISE_MODE_MANUAL</option>
+                                <option value="4">CAM_DENOISE_MODE_MANUAL_EX</option>
+                                <option value="5">DENOISE_MODE_AUTO_SELFADAPT</option>
+                            </select>
+                            <button id="set-denoise-mode" class="btn-primary">Set</button>
+                        </div>
+                        <div class="control-row-item" id="denoise-level-controls">
+                            <div class="control-label">Nivel Denoise</div>
+                            <input type="number" class="control-value" id="denoise-level-value" min="0" max="30"
+                                value="0">
+                            <input type="range" id="denoise-level-slider" min="0" max="30" step="1" value="0">
+                        </div>
+                        <div class="control-row-item no-slider">
+                            <div class="control-label">FDG Mode</div>
+                            <select id="fdg-mode-select">
+                                <option value="0">LCG (Low Conversion Gain)</option>
+                                <option value="1" selected>HCG (High Conversion Gain)</option>
+                            </select>
+                            <button id="btn-get-fdg-mode" class="btn-secondary">Leer</button>
+                            <button id="btn-set-fdg-mode" class="btn-primary">Set</button>
+                        </div>
+                        <div class="control-row-item no-slider">
+                            <div class="control-label">Modo Balance de Blancos</div>
+                            <select id="wb-mode">
+                                <option value="0">CAM_WBMODE_DISABLE</option>
+                                <option value="1" selected>CAM_WBMODE_AUTO</option>
+                                <option value="2">CAM_WBMODE_MANUAL</option>
+                            </select>
+                            <button id="set-wb-mode" class="btn-primary">Set</button>
+                        </div>
+                        <div class="control-row-item" id="wb-manual-controls">
+                            <div class="control-label">RGB Manual</div>
+                            <input type="number" class="control-value" id="wb-r-value" min="0.0" max="4.0" step="0.1"
+                                value="1.0">
+                            <input type="number" class="control-value" id="wb-g-value" min="0.0" max="4.0" step="0.1"
+                                value="1.0">
+                            <input type="number" class="control-value" id="wb-b-value" min="0.0" max="4.0" step="0.1"
+                                value="1.0">
+                        </div>
+                        <div class="control-row-item no-slider">
+                            <div class="control-label">Región WB</div>
+                            <span class="control-value" id="wb-region-text">(0,0,1920,1080)</span>
+                        </div>
+                        <div class="control-row-item no-slider">
+                            <div class="control-label">RGB Actual</div>
+                            <span class="control-value" id="wb-rgb-text"></span>
+                        </div>
+                        <div class="control-row-item">
+                            <div class="control-label">Gap de Ajuste</div>
+                            <input type="number" class="control-value" id="wb-adjust-gap-value" min="0" max="100"
+                                value="50">
+                            <input type="range" id="wb-adjust-gap-slider" min="0" max="100" step="1" value="50">
+                            <button id="set-wb-adjust-gap" class="btn-primary">Set</button>
+                        </div>
+                    </div>
+                </details>
+                <details id="automatics-details">
+                    <summary>Control automático</summary>
+                    <div class="led-control-panel">
+                        <hr>
+                        <p style="font-size:0.85em;color:#888;margin:4px 0 8px;">Pausa o reanuda AutoTune PID, el control automático del LED y el filtro IR.</p>
+                        <div class="control-row-item full-width-buttons">
+                            <button id="btn-toggle-automatics" class="btn-danger">Desactivar automatismos</button>
+                        </div>
+                        <hr>
+                        <h4>Estado AutoTune</h4>
+                        <div id="autotune-status-panel" style="font-size:0.85em;color:#ccc;line-height:1.8;">
+                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;">
+                                <span>Modo:</span><span id="at-mode" style="color:#4fc3f7;font-weight:bold;">—</span>
+                                <span>GV objetivo:</span><span id="at-gv">—</span>
+                                <span>nightMaxGv:</span><span id="at-night-max-gv">—</span>
+                                <span>LED:</span><span id="at-led-pct">—</span>
+                                <span>Mean Y:</span><span id="at-mean-y">—</span>
+                                <span>Clip high:</span><span id="at-clip-high">—</span>
+                                <span>ae_load:</span><span id="at-ae-load">—</span>
+                                <span>Ciclos en modo:</span><span id="at-cycles">—</span>
+                            </div>
+                            <div id="at-error" style="color:#ef5350;display:none;margin-top:4px;">Sin datos</div>
+                        </div>
+                    </div>
+                </details>
+                <details id="led-details">
+                    <summary>Control de LED</summary>
+                    <div class="led-control-panel">
+                        <hr>
+                        <div class="control-row-item full-width-buttons">
+                            <button id="btn-get-led-mode" class="btn-secondary">Get LED Modo / Real values</button>
+                            <button id="btn-toggle-led-onoff" class="btn-danger">Apagar LED</button>
+                        </div>
+                        <h4>Modo de Operación del Controlador LED</h4>
+                        <div class="control-row-item no-slider">
+                            <div class="control-label">Modo LED</div>
+                            <select id="led-mode-set">
+                                <option value="0">0 - Apagado (CLOSE)</option>
+                                <option value="1">1 - Luz Constante (KEEPLIGHT)</option>
+                                <option value="2">2 - Flash Sincronizado (Trigger)</option>
+                                <option value="3">3 - Flash Sincronizado (Continuo FCON)</option>
+                                <option value="4">4 - Flash Sincronizado (All)</option>
+                                <option value="5">5 - Flash Continuo (Continuo FCON)</option>
+                                <option value="6">6 - Flash Continuo (All)</option>
+                            </select>
+                            <button id="btn-set-led-mode" class="btn-primary">Set Modo LED</button>
+                        </div>
+                        <div class="led-strength-controls">
+                            <div class="control-row-item">
+                                <div class="control-label">Fuerza (Continuo)</div>
+                                <input type="number" class="control-value led-strength-set-value"
+                                    id="led-strength-set-value-continuous" value="0" min="0" max="100">
+                                <span class="limit-hint" id="led-strength-range-continuous">0-100</span>
+                                <input type="range" class="led-strength-set-slider"
+                                    id="led-strength-set-slider-continuous" min="0" max="100" value="0">
+                                <button class="btn-primary btn-set-led-strength" data-workmode="0">Set Fuerza
+                                    (Continuo)</button>
+                            </div>
+                            <div class="control-row-item">
+                                <div class="control-label">Fuerza (Trigger)</div>
+                                <input type="number" class="control-value led-strength-set-value"
+                                    id="led-strength-set-value-trigger" value="0" min="0" max="100">
+                                <span class="limit-hint" id="led-strength-range-trigger">0-100</span>
+                                <input type="range" class="led-strength-set-slider" id="led-strength-set-slider-trigger"
+                                    min="0" max="100" value="0">
+                                <button class="btn-primary btn-set-led-strength" data-workmode="1">Set Fuerza
+                                    (Trigger)</button>
+                            </div>
+                        </div>
+                        <div class="led-pulsewidth-controls">
+                            <div class="control-row-item">
+                                <div class="control-label">Ancho Pulso (Continuo)</div>
+                                <input type="number" class="control-value led-pulsewidth-set-value"
+                                    id="led-pulsewidth-set-value-continuous" value="0" min="0" max="2000">
+                                <span class="limit-hint" title="Máx: 2000 μs">0-2000</span>
+                                <input type="range" class="led-pulsewidth-set-slider"
+                                    id="led-pulsewidth-set-slider-continuous" min="0" max="2000" value="0">
+                                <button class="btn-primary btn-set-led-pulsewidth" data-workmode="0">Set Ancho
+                                    (Continuo)</button>
+                            </div>
+                            <div class="control-row-item">
+                                <div class="control-label">Ancho Pulso (Trigger)</div>
+                                <input type="number" class="control-value led-pulsewidth-set-value"
+                                    id="led-pulsewidth-set-value-trigger" value="0" min="0" max="2000">
+                                <span class="limit-hint" title="Máx: 2000 μs">0-2000</span>
+                                <input type="range" class="led-pulsewidth-set-slider"
+                                    id="led-pulsewidth-set-slider-trigger" min="0" max="2000" value="0">
+                                <button class="btn-primary btn-set-led-pulsewidth" data-workmode="1">Set Ancho
+                                    (Trigger)</button>
+                            </div>
+                        </div>
+                        <div class="led-real-pulsewidth-controls">
+                            <div class="control-row-item no-slider">
+                                <div class="control-label">Ancho Pulso REAL (Continuo)</div>
+                                <input type="text" id="led-real-pulsewidth-continuous" disabled>
+                            </div>
+                            <div class="control-row-item no-slider">
+                                <div class="control-label">Ancho Pulso REAL (Trigger)</div>
+                                <input type="text" id="led-real-pulsewidth-trigger" disabled>
+                            </div>
+                        </div>
+                    </div>
+                </details>
+                <details id="heatcoil-details">
+                    <summary>Control de Bobina Calefactora</summary>
+                    <div class="heatcoil-control-panel">
+                        <div class="control-row-item full-width-buttons">
+                            <button id="btn-get-heatcoil-status" class="btn-secondary">Obtener Estado Actual</button>
+                            <button id="btn-apply-heatcoil" class="btn-primary">Aplicar Cambios</button>
+                        </div>
+                        <h4>Modo de Trabajo</h4>
+                        <div class="control-row-item no-slider">
+                            <div class="control-label">Work Mode</div>
+                            <select id="heatcoil-mode-select">
+                                <option value="0">0 - OFF (Desactivado)</option>
+                                <option value="1">1 - AUTO (Automático)</option>
+                                <option value="2">2 - MANUAL (Forzado)</option>
+                                <option value="3">3 - ONCE (Único)</option>
+                            </select>
+                        </div>
+                        <h4>Parámetros de Temperatura (°C)</h4>
+                        <div class="control-row-item no-slider">
+                            <div class="control-label">Expected Temp</div>
+                            <input type="number" id="heatcoil-expect-temp" class="control-value" step="0.5" value="30">
+                            <span class="limit-hint">Temperatura objetivo de la bobina</span>
+                        </div>
+                        <div class="control-row-item no-slider">
+                            <div class="control-label">Threshold Temp</div>
+                            <input type="number" id="heatcoil-threshold-temp" class="control-value" step="0.5" value="10">
+                            <span class="limit-hint">Temp. ambiente por debajo de la cual se activa</span>
+                        </div>
+                        <div class="control-row-item no-slider">
+                            <div class="control-label">Hysteresis Temp</div>
+                            <input type="number" id="heatcoil-hysteresis-temp" class="control-value" step="0.5" value="3">
+                            <span class="limit-hint">Margen para evitar ON/OFF constante</span>
+                        </div>
+                        <h4>Tiempo de Calentamiento Único</h4>
+                        <div class="control-row-item" id="heatcoil-once-time-row">
+                            <div class="control-label">Once Time (seg)</div>
+                            <input type="number" id="heatcoil-once-time-value" class="control-value" min="10" max="7200" value="60">
+                            <span class="limit-hint">10 - 7200 seg (solo modo ONCE)</span>
+                            <input type="range" id="heatcoil-once-time-slider" min="10" max="7200" value="60" step="10">
+                        </div>
+                        <h4>Información en Tiempo Real</h4>
+                        <div class="control-row-item no-slider">
+                            <div class="control-label">Temperatura Bobina</div>
+                            <input type="text" id="heatcoil-cur-temp" disabled value="--">
+                        </div>
+                        <div class="control-row-item no-slider">
+                            <div class="control-label">Estado Actual</div>
+                            <input type="text" id="heatcoil-cur-state" disabled value="--">
+                        </div>
+                    </div>
+                </details>
+                <details>
+                    <summary>Control de Stream H.264</summary>
+                    <div class="h264-control-panel">
+                        <div class="control-row-item full-width-buttons">
+                            <button id="btn-get-h264-params" class="btn-secondary">Obtener Configuración Actual</button>
+                            <button id="btn-set-h264-params" class="btn-primary">Aplicar Cambios al Stream</button>
+                        </div>
+                        <div class="control-row-item no-slider">
+                            <div class="control-label">Resolución</div>
+                            <select id="h264-resolution-select"></select>
+                        </div>
+                        <div class="control-row-item no-slider">
+                            <div class="control-label">Perfil H.264</div>
+                            <select id="h264-profile-select">
+                                <option value="0">Baseline</option>
+                                <option value="1">Main</option>
+                                <option value="3">High</option>
+                            </select>
+                        </div>
+                        <div class="control-row-item">
+                            <div class="control-label">Framerate (fps)</div>
+                            <input type="number" class="control-value" id="h264-framerate-value">
+                            <input type="range" id="h264-framerate-slider">
+                            <span class="limit-hint" id="h264-framerate-limit-hint"></span>
+                        </div>
+                        <div class="control-row-item">
+                            <div class="control-label">Bitrate (kbps)</div>
+                            <input type="number" class="control-value" id="h264-bitrate-value">
+                            <input type="range" id="h264-bitrate-slider">
+                            <span class="limit-hint" id="h264-bitrate-limit-hint"></span>
+                        </div>
+                        <div class="control-row-item">
+                            <div class="control-label">Keyframe Gap</div>
+                            <input type="number" class="control-value" id="h264-gov-value">
+                            <input type="range" id="h264-gov-slider">
+                            <span class="limit-hint" id="h264-gov-limit-hint"></span>
+                        </div>
+                    </div>
+                </details>
+                <details>
+                    <summary>Filter and IO Control</summary>
+                    <div class="filter-io-panel">
+                        <h4>Optical Filter Control</h4>
+                        <div class="control-row-item no-slider">
+                            <div class="control-label">Filter State</div>
+                            <select id="optical-filter-state-select">
+                                <option value="1">General (Visible Light)</option>
+                                <option value="0">Special (IR-cut)</option>
+                            </select>
+                            <button id="btn-set-optical-filter-state" class="btn-primary">Set State</button>
+                        </div>
+                        <div class="control-row-item no-slider">
+                            <button id="btn-get-optical-filter-state" class="btn-secondary">Get State</button>
+                            <span id="optical-filter-state-value"></span>
+                        </div>
+
+                        <h4>IO Control</h4>
+                        <div class="control-row-item no-slider">
+                            <div class="control-label">Illuminator Mode (ID 0)</div>
+                            <select id="illuminator-mode-select">
+                                <option value="0">Mode 0</option>
+                                <option value="1">Mode 1</option>
+                            </select>
+                            <button id="btn-set-illuminator-mode" class="btn-primary">Set Mode</button>
+                        </div>
+                        <div class="control-row-item no-slider">
+                            <button id="btn-get-illuminator-mode" class="btn-secondary">Get Mode</button>
+                            <span id="illuminator-mode-value"></span>
+                        </div>
+                        <hr>
+                        <div class="control-row-item no-slider">
+                            <div class="control-label">All Output IO State</div>
+                            <input type="number" id="all-output-io-state-input" placeholder="Enter state (e.g., 0 or 1)"
+                                min="0">
+                            <button id="btn-set-all-output-io-state" class="btn-primary">Set All Outputs</button>
+                        </div>
+                        <hr>
+                        <div class="control-row-item no-slider">
+                            <div class="control-label">Input IO State (ID 0)</div>
+                            <button id="btn-get-input-io-state" class="btn-secondary">Get State (ID 0)</button>
+                            <span id="input-io-state-value"></span>
+                        </div>
+                        <div class="control-row-item no-slider">
+                            <div class="control-label">All Input IO State</div>
+                            <button id="btn-get-all-input-io-state" class="btn-secondary">Get All States</button>
+                            <span id="all-input-io-state-value"></span>
+                        </div>
+                        <hr>
+                        <div class="control-row-item no-slider">
+                            <div class="control-label">Input IO Mode (ID 0)</div>
+                            <select id="input-io-mode-select">
+                                <option value="0">Mode 0</option>
+                                <option value="1">Mode 1</option>
+                            </select>
+                            <button id="btn-set-input-io-mode" class="btn-primary">Set Mode</button>
+                        </div>
+                        <div class="control-row-item no-slider">
+                            <button id="btn-get-input-io-mode" class="btn-secondary">Get Mode</button>
+                            <span id="input-io-mode-value"></span>
+                        </div>
+                    </div>
+                </details>
+                <details>
+                    <summary>Información del Dispositivo</summary>
+                    <div class="device-info-panel">
+                        <div class="info-item"><span>Modelo del Dispositivo:</span> <span id="dev-model"></span></div>
+                        <div class="info-item"><span>Información del Dispositivo:</span> <span id="dev-info"></span></div>
+                        <div class="info-item"><span>Número de Serie:</span> <span id="dev-sn"></span></div>
+                        <div class="info-item"><span>Temperatura:</span> <span id="temperature"></span></div>
+                        <!--<div class="info-item"><span>Humedad:</span> <span id="humidity"></span></div>-->
+                        <div class="info-item"><span>Valor del Sensor Óptico:</span> <span id="optical-sensor"></span>
+                        </div>
+                        <div class="info-item"><span>Números Únicos:</span> <span id="unique-nums"></span></div>
+                        <div class="config-inputs">
+                            <div class="input-group">
+                                <button id="btn-fetch-info" class="btn-primary">Obtener Información</button>
+                            </div>
+                            <div id="profile-controls" style="margin-top:8px;">
+                              <div class="input-group" style="align-items:center;gap:6px;flex-wrap:wrap;">
+                                <span style="white-space:nowrap;font-size:0.85em;color:#666;">Dispositivo:</span>
+                                <button id="btn-profile-host" class="btn-secondary profile-btn" data-devid="0">Host</button>
+                                <button id="btn-profile-cam"  class="btn-secondary profile-btn" data-devid="1">Cámara</button>
+                              </div>
+                              <div class="input-group" style="align-items:center;gap:6px;margin-top:4px;">
+                                <button id="btn-save-profile" class="btn-primary" disabled>Guardar</button>
+                                <button id="btn-load-profile" class="btn-primary" disabled>Cargar</button>
+                                <span id="profile-status" style="font-size:0.8em;color:#aaa;margin-left:8px;"></span>
+                              </div>
+                            </div>
+                            <!--<div class="input-group">
+                                <input type="text" id="export-file-name" placeholder="Nombre del archivo para exportar">
+                                <button id="btn-export-config" class="btn-primary">Exportar Configuración</button>
+                            </div>
+                            <div class="input-group">
+                                <input type="text" id="import-file-name" placeholder="Nombre del archivo para importar">
+                                <button id="btn-import-config" class="btn-primary">Importar Configuración</button>
+                            </div> -->
+                        </div>
+                    </div>
+                </details>
+            </div>
+        </div>
+        <div id="status-message" class="status-message hidden"></div>
+        <div class="config-panel">
+            <h3>Configuración de Conexión (Server-Side)</h3>
+            <div class="config-row">
+                <div class="config-group full-width-group">
+                    <label for="display-rtsp-url">URL de Stream Configurada en el Servidor:</label> <span
+                        id="display-rtsp-url">Cargando...</span>
+                    <label for="display-is-axlecounter">Bool Axlecounter Configurada en el Servidor:</label> <span
+                        id="display-is-axlecounter">Cargando...</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ DAVAO — Calibración de Detección AI ════════════════════════════════ -->
+    <div class="davao-panel" id="davao-panel" style="display:none">
+        <div class="davao-header" id="davao-toggle-header">
+            <h2>DAVAO — Detector AI de Vehículos</h2>
+            <button class="btn-secondary" id="btn-davao-toggle-panel">▼ Mostrar</button>
+        </div>
+
+        <div class="davao-content" id="davao-content" style="display:none">
+            <!-- Enable/Status row -->
+            <div class="davao-status-row">
+                <label class="davao-toggle-label">
+                    <input type="checkbox" id="davao-enabled-check">
+                    Habilitar Detector AI
+                </label>
+                <button class="btn-secondary" id="btn-davao-refresh-status">↺ Estado</button>
+                <span id="davao-status-text" class="davao-status-badge">—</span>
+            </div>
+
+            <!-- Main layout: canvas left, lanes right -->
+            <div class="davao-main-layout">
+                <!-- Canvas for snapshot + polygon/trip-line drawing -->
+                <div class="davao-canvas-area">
+                    <canvas id="davao-canvas" width="640" height="480" class="davao-canvas"></canvas>
+                    <div class="davao-canvas-controls">
+                        <button class="btn-primary" id="btn-davao-load-snapshot">📷 Cargar Snapshot</button>
+                        <button class="btn-secondary" id="btn-davao-clear-drawing">✕ Limpiar dibujo</button>
+                    </div>
+                    <div class="davao-edit-mode-row">
+                        <span id="davao-edit-hint" class="davao-edit-hint">Selecciona carril y modo para dibujar</span>
+                    </div>
+                </div>
+
+                <!-- Per-lane configuration -->
+                <div class="davao-lanes-area">
+                    <div class="davao-lanes-header">
+                        <h3>Carriles</h3>
+                        <button class="btn-primary btn-small" id="btn-davao-add-lane">+ Añadir carril</button>
+                    </div>
+                    <div id="davao-lanes-list">
+                        <!-- Lane cards injected by JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Frame dimensions (required for server-side validation) -->
+            <div class="davao-frame-dims">
+                <label>Ancho frame (px): <input type="number" id="davao-frame-width" value="2464" min="1"></label>
+                <label>Alto frame (px): <input type="number" id="davao-frame-height" value="2048" min="1"></label>
+            </div>
+
+            <!-- Save button -->
+            <div class="davao-save-row">
+                <button class="btn-primary" id="btn-davao-save">💾 Guardar configuración</button>
+                <span id="davao-save-status" class="davao-save-status"></span>
+            </div>
+        </div>
+    </div>
+
+    <script src="vendor/adapter.js"></script>
+
+    <script src="dist/main.js"></script>
+
+    <script>
+        // Fetch configuration from the backend
+        window.appConfig = {}; // Global variable para config
+        fetch('/config')
+            .then(response => {
+                if (!response.ok) {
+                    console.error('HTTP error fetching config:', response.status, response.statusText);
+                    response.text().then(text => console.error('Config fetch error response body:', text));
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                return response.json();
+            })
+            .then(config => {
+                window.appConfig = config;
+                console.log('Frontend config loaded successfully:', window.appConfig);
+
+                const rtspUrlSpan = document.getElementById('display-rtsp-url');
+                if (rtspUrlSpan) {
+                    rtspUrlSpan.textContent = window.appConfig.stream?.url || 'No configurada';
+                }
+                const axleSpan = document.getElementById('display-is-axlecounter');
+                if (axleSpan) {
+                    const enabled = typeof window.appConfig.isAxlecounter === 'boolean' ? window.appConfig.isAxlecounter : false;
+                    axleSpan.textContent = enabled ? 'Sí' : 'No';
+                }
+
+                const davaoPanel = document.getElementById('davao-panel');
+                if (davaoPanel && window.appConfig.davaoEnabled) {
+                    davaoPanel.style.display = '';
+                }
+
+                // Inicializa la aplicación TS (main.ts compilado) después de que
+                // window.appConfig esté listo.
+                if (typeof window.__roseekBootstrap === 'function') {
+                    window.__roseekBootstrap();
+                } else {
+                    console.error('__roseekBootstrap not found. Ensure dist/main.js is loaded.');
+                }
+            })
+            .catch(error => {
+                console.error('Error fetching frontend config or initializing LensController:', error);
+                const rtspUrlSpan = document.getElementById('display-rtsp-url');
+                if (rtspUrlSpan) {
+                    rtspUrlSpan.textContent = 'Error al cargar config';
+                    rtspUrlSpan.style.color = 'red';
+                }
+                const axleSpan = document.getElementById('display-is-axlecounter');
+                if (axleSpan) {
+                    axleSpan.textContent = 'Error';
+                    axleSpan.style.color = 'red';
+                }
+                // Inicializa con config parcial/vacía para que la UI básica funcione
+                if (typeof window.__roseekBootstrap === 'function') {
+                    console.warn('Initializing app with default/no config due to fetch error.');
+                    window.__roseekBootstrap();
+                } else {
+                    console.error('__roseekBootstrap not found during error handling.');
+                }
+            });
+    </script>
+
+</body>
+
+</html>

@@ -1,0 +1,12 @@
+# Dependencias
+node_modules/
+dist/
+
+# Archivos pesados y empaquetados
+*.tar
+*.tar.gz
+*.stackdump
+
+# Logs y entornos
+logs/
+.env

@@ -1,0 +1,19 @@
+{
+  "lensApi": {
+    "host": "10.22.58.119",
+    "port": 8098,
+    "isAxlecounter": false
+  },
+  "stream": {
+    "url": "/mediamtx-stream/cam"
+  },
+  "mediamtx": {
+    "url": "http://localhost:8889"
+  },
+  "server": {
+    "port": 3000
+  },
+  "davao": {
+    "enabled": false
+  }
+}
